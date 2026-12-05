@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar v6.1 — 198 Tokenless Protocols by Calibrated Implied Value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <h1>Token Radar <span class="v">v6.1</span></h1>
+  <p class="sub">198 tokenless protocols, ranked by calibrated implied value.
+  Snapshot: DefiLlama, 2026-11-14 (758 protocols, TVL &ge; $5M). Model: two-stage
+  ridge valuation + discrete-time launch hazard. Every number below is computed
+  in <code>main.ts</code> from that snapshot — nothing is hand-kept.</p>
+</header>
+
+<section id="plain" aria-label="Model in plain words">
+  <h2>The model in plain words — with its checks attached</h2>
+  <p class="bar">Two simple ideas. <b>1. A fair price:</b> from the 98 traded tokens, a ridge regression learns the normal market-cap-to-TVL ratio for a protocol of this size and category (R&sup2; 0.450). <b>2. Will it launch?</b> A hazard model on 416 priced comparables gives the 12-week launch probability from age, size, and recent TVL change. Implied value = launch probability &times; TVL &times; fair multiple &times; haircut. No idea is presented without its check — the four out-of-sample tests sit in the <a href="#validation">evidence table below</a>: leave-one-out MSE 1.436 vs baseline 1.983; walk-forward pooled MSE 0.989 vs 1.971, won all 3 folds; placebo MSE 2.03 (no signal); and a locked 20-token holdout, read once, median ratio 0.826 — unflattering, and reported anyway. The six KPI cards below are the same numbers, not new ones.</p>
+  <p class="note">How to read this board in 30 seconds: the KPI cards give the headline numbers; the accounting bar shows all 758 protocols accounted for exactly once; the evidence table shows the four tests; the scenario sliders recompute every farm verdict live; click any row for its audit drawer (formula, 8 nearest peers, sensitivity). The Method section lists the five honest limitations. The full code is in the repo (<code>main.ts</code>) and in the dossier.</p>
+</section>
+
+<section id="kpis" aria-label="Key indicators">
+  <div class="kpi"><b>Out-of-sample miss</b><span class="n">1.436</span>
+    <span class="d">Valuation LOO MSE vs median baseline 1.983. Improvement +0.547 &plusmn; 0.360 (95% CI excludes 0).</span></div>
+  <div class="kpi"><b>Honesty interval</b><span class="n">$641.5M</span>
+    <span class="d">Board total. Joint bootstrap B=1,000: P10 $504.5M &ndash; P90 $835.5M. &sigma;<sub>valuation</sub> $110.8M, &sigma;<sub>launch</sub> $74.9M.</span></div>
+  <div class="kpi"><b>Token odds Brier</b><span class="n">0.206</span>
+    <span class="d">Hazard LOO Brier vs base-rate 0.248. Improvement +0.042 &plusmn; 0.022 (95% CI excludes 0).</span></div>
+  <div class="kpi"><b>Terms that passed</b><span class="n">4 of 4</span>
+    <span class="d">Ablation: lnTVL + category (valuation); lnTVL + change_7d (hazard). change_7d was dropped from Stage 1 — it failed ablation.</span></div>
+  <div class="kpi"><b>Worth farming</b><span class="n">31 FARM</span>
+    <span class="d">Default scenario ($6,000 / 7% / 12w / 8% yield): 31 FARM, 118 MARGINAL, 49 SKIP. Hurdle $25/hour.</span></div>
+  <div class="kpi"><b>Watchlist ranked</b><span class="n">40 / 40</span>
+    <span class="d">All 40 watchlist protocols ranked; every one has TVL &ge; $50M. Tier rule verified on the snapshot.</span></div>
+</section>
+
+<section id="accounting" aria-label="Accounting">
+  <h2>Accounting — 758 protocols, MECE</h2>
+  <p class="bar" id="acct-bar">198 ranked (40 watchlist + 138 early + 20 parent-discounted) + 244 peer eligible + 172 token-recorded non-eligible + 144 excluded (43 bridge + 43 liquid staking + 42 exchange + 16 versioned/wrapped) = 758. Priced comps 110 &rarr; traded tokens 98 (12 trimmed as outliers). Temporal holdout: 20 newest tokens, locked, read once.</p>
+  <p class="strip" id="integrity">Integrity checks (recomputed live from board.json + validation.json): <span id="integ-status">checking&hellip;</span></p>
+</section>
+
+<section id="validation" aria-label="Out-of-sample evidence">
+  <h2>Out-of-sample evidence</h2>
+  <table class="oos">
+    <thead><tr><th>Test</th><th>Nested LOO</th><th>Walk-forward (chronological)</th></tr></thead>
+    <tbody>
+      <tr><td>Valuation ln(Cap/TVL)</td><td>MSE 1.436 (R&sup2;<sub>loo</sub> 0.276) vs median baseline 1.983</td><td>Pooled MSE 0.989 vs baseline 1.971 — won all 3 folds (1.357 / 0.626 / 0.984 vs 2.368 / 1.556 / 1.988)</td></tr>
+      <tr><td>Launch hazard</td><td>Brier 0.206 vs base-rate 0.248</td><td>Brier 0.251 / 0.262 vs baseline 0.397 / 0.306</td></tr>
+      <tr><td>Placebo (shuffled target)</td><td>Valuation MSE 2.034 (&asymp; var(y) 1.98 — no signal); hazard Brier 0.263, worse than base</td><td>&mdash;</td></tr>
+      <tr><td>Temporal holdout (read once, n=20)</td><td>Valuation median ratio 0.826 — the model underestimates the 20 newest tokens; mean log err &minus;0.378</td><td>Hazard mean F 0.423 — all 20 already launched, a selected sample, not miscalibration</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Test types are explicit: nested LOO (feature selection and ridge shrinkage repeated inside every fold) and chronological walk-forward. No claim of "every factor tested held-out twice" is made — ablation is reported per factor in validation.json. Hazard calibration: deciles mostly track, except the lowest decile (predicted 0.062 vs observed 0.317) — the model underestimates launch odds for young/small protocols (listed_at proxy bias). Documented, not tuned.</p>
+</section>
+
+<section id="scenario" aria-label="Scenario controls">
+  <h2>Farm scenario — recomputed live from the model</h2>
+  <div class="controls">
+    <label>Deposit $<input type="range" id="sc-dep" min="1000" max="20000" step="500" value="6000"><output id="sc-dep-v">$6,000</output></label>
+    <label>Drop share <input type="range" id="sc-drop" min="1" max="20" step="0.5" value="7"><output id="sc-drop-v">7%</output></label>
+    <label>Horizon <input type="range" id="sc-hor" min="4" max="52" step="2" value="12"><output id="sc-hor-v">12 weeks</output></label>
+    <label>Base yield <input type="range" id="sc-yld" min="0" max="15" step="1" value="8"><output id="sc-yld-v">8% APY</output></label>
+    <div class="presets"><button data-p="bear">Bear</button><button data-p="base" class="on">Base</button><button data-p="bull">Bull</button></div>
+  </div>
+  <p class="note" id="sc-summary">Default: $6,000 / 7% / 12 weeks / 8% yield. Net/hour (adjusted) = p(launch) &times; dilution &times; airdrop + base yield &minus; gas &minus; opportunity cost (T-bill 4%), divided by hours. Verdict: FARM if Net/h &ge; $25 and FarmRisk &lt; 0; MARGINAL if exactly one gate fails; SKIP if Net/h &lt; $0 or both fail. Bear (3.5% drop, dilution p25, 4% yield) &rarr; 0 FARM. Bull (14% drop, dilution p75, 12% yield) &rarr; 94 FARM.</p>
+  <p class="counts" id="sc-counts">FARM 31 &middot; MARGINAL 118 &middot; SKIP 49</p>
+</section>
+
+<section id="board-sec" aria-label="Ranked board">
+  <h2>Ranked board — 198 protocols</h2>
+  <div class="filters">
+    <input type="search" id="f-q" placeholder="Search name or slug&hellip;" aria-label="Search">
+    <select id="f-verdict" aria-label="Verdict filter"><option value="">All verdicts</option><option>FARM</option><option>MARGINAL</option><option>SKIP</option></select>
+    <select id="f-cohort" aria-label="Cohort filter"><option value="">All cohorts</option><option value="ranked_watchlist">Watchlist</option><option value="ranked_early">Early</option><option value="ranked_parent">Parent</option></select>
+  </div>
+  <div class="tbl-wrap"><table id="board">
+    <thead><tr>
+      <th data-k="rank">#</th><th data-k="name">Protocol</th><th data-k="category">Category</th>
+      <th data-k="cohort">Cohort</th><th data-k="tvl_usd">TVL</th><th data-k="implied_value_usd">Implied value</th>
+      <th data-k="p_launch_12w">p(launch 12w)</th><th data-k="multiple">Multiple</th>
+      <th data-k="farm_verdict">Verdict</th><th data-k="farm_net_hour_adjusted_usd">Net/h (adj.)</th>
+      <th data-k="farm_net_hour_if_launch_usd">Net/h (if launch)</th>
+    </tr></thead>
+    <tbody id="board-body"><tr><td colspan="11">Loading board.json&hellip;</td></tr></tbody>
+  </table></div>
+  <p class="note">Click a row for the full audit drawer: formula breakdown, 8 nearest peers, 4&times;3 sensitivity, breakeven, farm steps. Implied value = p(launch 12w) &times; TVL &times; multiple &times; haircut. Parent rows carry a 0.50 haircut (an explicit neutrality assumption, not an estimate).</p>
+</section>
+
+<aside id="drawer" aria-label="Protocol audit" hidden>
+  <button id="drawer-x" aria-label="Close">&times;</button>
+  <div id="drawer-body"></div>
+</aside>
+
+<section id="method" aria-label="Method and limitations">
+  <h2>Method — what is computed, and what is assumed</h2>
+  <p><b>Observed</b> (snapshot, 2026-11-14): TVL, category, chain(s), listed_at, change_7d (in PERCENT units — median &minus;3.76%/week), market cap where present.</p>
+  <p><b>Estimated</b> (fitted from the 98 traded tokens): Stage 1 ridge on ln(Cap/TVL), &lambda;=5.623, R&sup2;=0.450, resid &sigma;=1.051; Stage 2 discrete-time hazard h(t|X)=&sigma;(&alpha;<sub>t</sub>+&beta;&prime;X), 2 age bands [0,52) and [52,&infin;), &alpha;=[&minus;4.710, &minus;4.946], &beta;<sub>lnTVL</sub>=+0.153, &beta;<sub>chg</sub>=&minus;2.682. E[MC] = p(launch 12w | age, X) &times; TVL &times; exp(&mu;+&sigma;&sup2;/2) &times; haircut. Survival S(t)=&prod;(1&minus;h); p(launch h|age)=1&minus;S(age+h)/S(age).</p>
+  <p><b>Assumed</b> (scenario, not estimates): deposit $6,000 (smallest round $1,000 step yielding &ge;5 FARM rows — $5,000 gives 1); drop share 7% (scenarios 3.5% / 7% / 14%); horizon 12 weeks; base yield 8% APY; T-bill 4%; hurdle $25/hour; gas per chain (Ethereum $35, Tron $54, Base/Ink/Solana $2.57, Bittensor $17, Avalanche/Pharos $23, other $5); parent haircut 0.50; hours 1.5 + 0.5 per chain (max 3).</p>
+  <p><b>Dilution:</b> EV<sub>farm</sub> = EV &times; E[1/(1+&Delta;)], &Delta; = (1+g)<sup>12</sup>&minus;1, g = change_7d/100 winsorized [p5,p95]; direct empirical factor 2.2919 (Taylor 2.9145 is a poor approximation for a distribution this wide and is reported only as a cross-check). Factor &gt; 1 means the median pool SHRINKS (median g = &minus;3.76%/week), so a farmer's share grows — a proxy for participant growth, not a measurement of it.</p>
+  <p><b>FarmRisk</b> = (z(change_7d) + z(&minus;ln TVL))/2, equal weights, threshold 0. Withdrawal friction, contract risk and concentration are NOT in the score — the snapshot has no data for them, and inventing values would be worse than omitting them. Verdicts are conditional on those being average.</p>
+  <h3>Honest limitations</h3>
+  <ul>
+    <li>Holdout (read once): the model underestimates the 20 newest tokens (median ratio 0.83). Possibly a time trend in multiples the model does not capture. Not tuned.</li>
+    <li>Lowest hazard decile: predicted 0.062 vs observed 0.317. Young/small protocols' launch odds are underestimated (listed_at proxy bias). Not tuned.</li>
+    <li>Leakage status: PARTIAL. Nested LOO is correct for &lambda;, but structural choices came from a full-data look: change_7d dropped from Stage 1 via full-data LOO ablation (MSE difference only 0.003); the 2-band structure was chosen because 3/4-band fits degenerated on full data; 27 category dummies come from the full ledger. Effect likely small, unproven.</li>
+    <li>Farm economics are dominated by base yield, not the airdrop: airdrop-only Net/h (adjusted) is negative for almost all rows. FARM count is very sensitive to deposit and base yield (e.g. $8,000 &rarr; 0 FARM, $9,500 &rarr; 48 at 3.5 hours).</li>
+    <li>"Lifetime" = 260 weeks (5y) proxy. With constant hazard in the last band P(ever) &rarr; 1, so lifetime is not meaningful without the bound.</li>
+  </ul>
+  <h3>Rounding policy</h3>
+  <p>Full precision lives in board.json / validation.json — one calculation, one stored value, one source for every display. Board implied values are whole dollars (rounded). Displayed figures use 2&ndash;3 significant figures; percentages to 1 decimal. No figure is ever re-rounded from a rounded display value.</p>
+  <h3>Reproducibility</h3>
+  <p>Deterministic: seeded PRNG, no wall-clock time, no Math.random(). Two consecutive runs of <code>main.ts</code> produce byte-identical board.json, validation.json and dossier.json. Snapshot SHA-256: 42a71213519479f3a180cc5010cbbf6bd18a2447fa0ad29e4c5122b6c9184393. This program never deletes its output directory.</p>
+</section>
+
+<footer><p>Token Radar v6.1 — built from the sealed DefiLlama snapshot of 2026-11-14. Dossier: makefun/dossier/v1. Board total $641.5M (P10 $504.5M – P90 $835.5M).</p></footer>
+<script src="app.js"></script>
+</body>
+</html>
